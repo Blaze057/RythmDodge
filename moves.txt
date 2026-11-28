@@ -6,6 +6,6 @@
 // spawn(time, "wall", direction, wide, speed)
 
 spawn(0, "bullet", 100, 60, 600)
-spawn(1.5, "bullet", 250, 60, 600)
-spawn(3, "bullet", 400, 60, 600)
-spawn(4.5, "bullet", 550, 60, 600)
+spawn(1.5, "bullet", 200, 60, 600)
+spawn(3, "bullet", 300, 60, 600)
+spawn(4.5, "bullet", 400, 60, 600)
