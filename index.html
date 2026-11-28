@@ -1,0 +1,1450 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rhythm Dodge</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            user-select: none;
+            -webkit-user-select: none;
+            box-sizing: border-box;
+        }
+        html, body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #000000;
+            color: #ffffff;
+            font-family: 'Rajdhani', sans-serif;
+        }
+        .font-orbitron {
+            font-family: 'Orbitron', sans-serif;
+        }
+        .glow-cyan {
+            text-shadow: 0 0 12px rgba(0, 243, 255, 0.75), 0 0 28px rgba(0, 243, 255, 0.35);
+        }
+        .glow-pink {
+            text-shadow: 0 0 12px rgba(255, 0, 85, 0.8), 0 0 28px rgba(255, 0, 85, 0.4);
+        }
+        .btn-start {
+            background: linear-gradient(135deg, rgba(0, 243, 255, 0.14) 0%, rgba(0, 243, 255, 0.28) 100%);
+            border: 2px solid #00f3ff;
+            color: #00f3ff;
+            box-shadow: 0 0 24px rgba(0, 243, 255, 0.25);
+            transition: all 0.16s ease;
+        }
+        .btn-start:hover {
+            background: #00f3ff;
+            color: #000000;
+            box-shadow: 0 0 32px rgba(0, 243, 255, 0.75);
+            transform: translateY(-2px) scale(1.03);
+        }
+        .btn-start:active {
+            transform: scale(0.98);
+        }
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            color: #e4e4e7;
+            transition: all 0.15s ease;
+        }
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.14);
+            border-color: rgba(255, 255, 255, 0.45);
+        }
+    </style>
+</head>
+<body class="w-screen h-screen bg-black text-white overflow-hidden relative">
+
+    <!-- Game Canvas -->
+    <canvas id="gameCanvas" class="w-full h-full block bg-black"></canvas>
+
+    <!-- Top HUD (Visible during gameplay & pause) -->
+    <div id="hud" class="hidden fixed top-0 left-0 right-0 p-4 sm:p-6 pointer-events-none z-20 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3 bg-zinc-950/75 border border-zinc-800/90 px-4 py-2 rounded-xl backdrop-blur-sm">
+                <span class="text-xs font-orbitron uppercase tracking-wider text-zinc-400">HP</span>
+                <div class="flex items-center gap-1.5" id="hpHearts">
+                    <span class="w-3.5 h-3.5 rounded-sm bg-[#ff0055] shadow-[0_0_10px_#ff0055]"></span>
+                    <span class="w-3.5 h-3.5 rounded-sm bg-[#ff0055] shadow-[0_0_10px_#ff0055]"></span>
+                    <span class="w-3.5 h-3.5 rounded-sm bg-[#ff0055] shadow-[0_0_10px_#ff0055]"></span>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-4 bg-zinc-950/75 border border-zinc-800/90 px-4 py-2 rounded-xl backdrop-blur-sm font-mono text-sm">
+                <div>
+                    <span class="text-zinc-400">TIME:</span>
+                    <span id="hudTime" class="text-[#00f3ff] font-bold">0.0s</span>
+                </div>
+                <div class="h-4 w-px bg-zinc-800"></div>
+                <div>
+                    <span class="text-zinc-400">PROGRESS:</span>
+                    <span id="hudProgressPct" class="text-emerald-400 font-bold">0%</span>
+                </div>
+            </div>
+
+            <button id="pauseBtn" class="pointer-events-auto btn-secondary px-4 py-2 rounded-xl font-orbitron text-xs font-bold tracking-wider cursor-pointer">
+                ПАУЗА [ESC]
+            </button>
+        </div>
+
+        <!-- Level Progress Bar -->
+        <div class="w-full h-2 bg-zinc-900/90 border border-zinc-800/90 rounded-full overflow-hidden">
+            <div id="progressBarFill" class="h-full w-0 bg-gradient-to-r from-[#00f3ff] via-sky-400 to-[#ff0055] transition-all duration-75"></div>
+        </div>
+    </div>
+
+    <!-- Main Menu Overlay -->
+    <div id="mainMenu" class="fixed inset-0 z-30 flex items-center justify-center bg-black/85 backdrop-blur-sm p-4">
+        <div class="max-w-lg w-full bg-zinc-950/95 border border-zinc-800 rounded-2xl p-7 sm:p-9 text-center space-y-6 shadow-[0_0_60px_rgba(0,0,0,0.9)]">
+            <div class="space-y-2">
+                <div class="text-xs font-orbitron uppercase tracking-[0.25em] text-[#ff0055] glow-pink">
+                    RHYTHM BULLET HELL
+                </div>
+                <h1 class="text-4xl sm:text-5xl font-black font-orbitron text-[#00f3ff] glow-cyan tracking-wide">
+                    RHYTHM DODGE
+                </h1>
+            </div>
+
+            <!-- Saved Progress Box -->
+            <div class="bg-zinc-900/75 border border-zinc-800 rounded-xl p-4 space-y-2 text-left">
+                <div class="flex items-center justify-between text-xs font-orbitron uppercase tracking-wider">
+                    <span class="text-zinc-400">Прогрес рівня</span>
+                    <span id="menuBestText" class="text-emerald-400 font-bold">0% (0.0s)</span>
+                </div>
+                <div class="w-full h-2.5 bg-zinc-950 rounded-full overflow-hidden border border-zinc-800">
+                    <div id="menuBestBar" class="h-full w-0 bg-emerald-400 transition-all duration-300"></div>
+                </div>
+                <div id="sourceStatus" class="text-xs font-mono text-zinc-400 pt-1">
+                    Завантаження moves.txt...
+                </div>
+            </div>
+
+            <!-- Start Button -->
+            <button id="startBtn" class="btn-start w-full py-4 rounded-xl font-orbitron font-black text-xl tracking-[0.15em] cursor-pointer">
+                ▶ СТАРТ
+            </button>
+
+            <!-- Controls Hint -->
+            <div class="pt-2 border-t border-zinc-800/80 grid grid-cols-2 gap-2 text-xs text-zinc-400 font-mono">
+                <div class="bg-zinc-900/50 py-2 px-3 rounded-lg border border-zinc-800/60">
+                    <span class="text-[#00f3ff] font-bold">WASD / ↑↓←→</span> — Рух
+                </div>
+                <div class="bg-zinc-900/50 py-2 px-3 rounded-lg border border-zinc-800/60">
+                    <span class="text-[#00f3ff] font-bold">SPACE</span> — Ривок (імунітет)
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="pauseMenu" class="hidden fixed inset-0 z-30 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+        <div class="max-w-sm w-full bg-zinc-950 border border-zinc-800 rounded-2xl p-7 text-center space-y-5">
+            <h2 class="text-3xl font-black font-orbitron text-[#00f3ff] glow-cyan">ПАУЗА</h2>
+            <p class="text-sm text-zinc-400 font-mono" id="pauseInfoText">Час: 0.0s • Прогрес: 0%</p>
+            <div class="space-y-3">
+                <button id="resumeBtn" class="btn-start w-full py-3 rounded-xl font-orbitron font-bold text-base cursor-pointer">
+                    ПРОДОВЖИТИ
+                </button>
+                <button id="restartFromPauseBtn" class="btn-secondary w-full py-3 rounded-xl font-orbitron font-bold text-sm cursor-pointer">
+                    ПОЧАТИ ЗАНОВО
+                </button>
+                <button id="exitToMenuBtn" class="btn-secondary w-full py-3 rounded-xl font-orbitron font-bold text-sm text-zinc-400 cursor-pointer">
+                    ГОЛОВНЕ МЕНЮ
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Game Over / Victory Overlay -->
+    <div id="endModal" class="hidden fixed inset-0 z-30 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div class="max-w-md w-full bg-zinc-950 border border-zinc-800 rounded-2xl p-7 sm:p-8 text-center space-y-5">
+            <h2 id="endTitle" class="text-3xl sm:text-4xl font-black font-orbitron text-[#ff0055] glow-pink">
+                ПОРАЗКА
+            </h2>
+            <div class="bg-zinc-900/80 border border-zinc-800 rounded-xl p-4 space-y-2 font-mono text-sm">
+                <div class="flex justify-between">
+                    <span class="text-zinc-400">Досягнутий прогрес:</span>
+                    <span id="endProgressText" class="text-[#00f3ff] font-bold">0%</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-zinc-400">Кращий прогрес:</span>
+                    <span id="endBestText" class="text-emerald-400 font-bold">0%</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-zinc-400">Час проходження:</span>
+                    <span id="endTimeText" class="text-zinc-200 font-bold">0.0s</span>
+                </div>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-3">
+                <button id="retryBtn" class="btn-start flex-1 py-3.5 rounded-xl font-orbitron font-bold text-base cursor-pointer">
+                    ЩЕ РАЗ
+                </button>
+                <button id="backMenuBtn" class="btn-secondary flex-1 py-3.5 rounded-xl font-orbitron font-bold text-sm cursor-pointer">
+                    МЕНЮ
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // =========================================================================
+            // DOM REFERENCES
+            // =========================================================================
+            const canvas = document.getElementById('gameCanvas');
+            const ctx = canvas.getContext('2d');
+
+            const hud = document.getElementById('hud');
+            const hpHearts = document.getElementById('hpHearts');
+            const hudTime = document.getElementById('hudTime');
+            const hudProgressPct = document.getElementById('hudProgressPct');
+            const progressBarFill = document.getElementById('progressBarFill');
+            const pauseBtn = document.getElementById('pauseBtn');
+
+            const mainMenu = document.getElementById('mainMenu');
+            const startBtn = document.getElementById('startBtn');
+            const menuBestText = document.getElementById('menuBestText');
+            const menuBestBar = document.getElementById('menuBestBar');
+            const sourceStatus = document.getElementById('sourceStatus');
+
+            const pauseMenu = document.getElementById('pauseMenu');
+            const pauseInfoText = document.getElementById('pauseInfoText');
+            const resumeBtn = document.getElementById('resumeBtn');
+            const restartFromPauseBtn = document.getElementById('restartFromPauseBtn');
+            const exitToMenuBtn = document.getElementById('exitToMenuBtn');
+
+            const endModal = document.getElementById('endModal');
+            const endTitle = document.getElementById('endTitle');
+            const endProgressText = document.getElementById('endProgressText');
+            const endBestText = document.getElementById('endBestText');
+            const endTimeText = document.getElementById('endTimeText');
+            const retryBtn = document.getElementById('retryBtn');
+            const backMenuBtn = document.getElementById('backMenuBtn');
+
+            // =========================================================================
+            // CANVAS RESIZE & COORDINATE SCALING
+            // Logical reference arena (960x640) scaled cleanly so Y/X/sizes behave
+            // predictably across resolutions while filling the full viewport.
+            // =========================================================================
+            const BASE_WIDTH = 960;
+            const BASE_HEIGHT = 640;
+
+            function resizeCanvas() {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            }
+            window.addEventListener('resize', resizeCanvas);
+            resizeCanvas();
+
+            function getScaleX() {
+                return canvas.width / BASE_WIDTH;
+            }
+
+            function getScaleY() {
+                return canvas.height / BASE_HEIGHT;
+            }
+
+            function getUniformScale() {
+                return Math.min(getScaleX(), getScaleY());
+            }
+
+            function toScreenX(x) {
+                return x * getScaleX();
+            }
+
+            function toScreenY(y) {
+                return y * getScaleY();
+            }
+
+            // =========================================================================
+            // PROGRESS STORAGE
+            // =========================================================================
+            const STORAGE_KEY = 'rhythm_dodge_progress_v1';
+
+            function loadSavedProgress() {
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEY);
+                    if (!raw) return { bestPercent: 0, bestTime: 0, completed: false };
+                    const parsed = JSON.parse(raw);
+                    return {
+                        bestPercent: Number(parsed.bestPercent) || 0,
+                        bestTime: Number(parsed.bestTime) || 0,
+                        completed: Boolean(parsed.completed)
+                    };
+                } catch (err) {
+                    return { bestPercent: 0, bestTime: 0, completed: false };
+                }
+            }
+
+            let savedProgress = loadSavedProgress();
+
+            function updateSavedProgress(currentTime, totalDuration, finishedLevel) {
+                const pct = totalDuration > 0
+                    ? Math.min(100, Math.max(0, (currentTime / totalDuration) * 100))
+                    : 0;
+
+                if (pct > savedProgress.bestPercent) {
+                    savedProgress.bestPercent = pct;
+                }
+                if (currentTime > savedProgress.bestTime) {
+                    savedProgress.bestTime = currentTime;
+                }
+                if (finishedLevel) {
+                    savedProgress.completed = true;
+                    savedProgress.bestPercent = 100;
+                }
+
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(savedProgress));
+                } catch (err) {
+                    // Ignore storage quota or private-mode restrictions
+                }
+                refreshMenuProgressUI();
+            }
+
+            function refreshMenuProgressUI() {
+                const pctRounded = Math.round(savedProgress.bestPercent);
+                const statusSuffix = savedProgress.completed ? ' • ПРОЙДЕНО' : '';
+                menuBestText.textContent = `${pctRounded}% (${savedProgress.bestTime.toFixed(1)}s)${statusSuffix}`;
+                menuBestBar.style.width = `${Math.min(100, Math.max(0, savedProgress.bestPercent))}%`;
+            }
+            refreshMenuProgressUI();
+
+            // =========================================================================
+            // AUDIO CONTROLLER (music.mp3 in the same folder)
+            // =========================================================================
+            const bgMusic = new Audio('music.mp3');
+            bgMusic.preload = 'auto';
+            bgMusic.loop = false;
+            let musicAvailable = false;
+
+            bgMusic.addEventListener('canplaythrough', () => {
+                musicAvailable = true;
+            });
+            bgMusic.addEventListener('error', () => {
+                musicAvailable = false;
+            });
+
+            function startMusic() {
+                try {
+                    bgMusic.currentTime = 0;
+                    const playPromise = bgMusic.play();
+                    if (playPromise && typeof playPromise.catch === 'function') {
+                        playPromise.catch(() => {
+                            // Audio file might not exist or browser blocked autoplay
+                        });
+                    }
+                } catch (err) {}
+            }
+
+            function pauseMusic() {
+                try {
+                    bgMusic.pause();
+                } catch (err) {}
+            }
+
+            function resumeMusic() {
+                try {
+                    const playPromise = bgMusic.play();
+                    if (playPromise && typeof playPromise.catch === 'function') {
+                        playPromise.catch(() => {});
+                    }
+                } catch (err) {}
+            }
+
+            function stopMusic() {
+                try {
+                    bgMusic.pause();
+                    bgMusic.currentTime = 0;
+                } catch (err) {}
+            }
+
+            // =========================================================================
+            // MOVES.TXT PARSER
+            // Supported syntax per line:
+            //   spawn(time, "beamh", y, wide, cd)
+            //   spawn(time, "beamv", x, wide, cd)
+            //   spawn(time, "sphere", x, y, size, cd)
+            //   spawn(time, "bullet", y, size, speed)
+            //   spawn(time, "spike", x, y, size)
+            //   spawn(time, "wall", direction, wide, speed)
+            // =========================================================================
+            const FALLBACK_MOVES_TEXT = `
+// Демо-послідовність (використовується, якщо moves.txt ще не створено або відкрито через file://)
+spawn(1.0, "beamh", 320, 50, 0.9)
+spawn(2.3, "beamv", 480, 50, 0.9)
+spawn(3.6, "bullet", 240, 26, 520)
+spawn(4.2, "bullet", 420, 26, 520)
+spawn(5.5, "sphere", 620, 320, 48, 1.1)
+spawn(7.5, "spike", 820, 140, 32)
+spawn(9.0, "wall", 1, 80, 460)
+spawn(11.2, "wall", 4, 80, 420)
+spawn(13.0, "beamh", 200, 45, 0.7)
+spawn(13.0, "beamh", 440, 45, 0.7)
+spawn(14.5, "sphere", 480, 320, 60, 1.0)
+`;
+
+            function parseMovesScript(rawText) {
+                const events = [];
+                if (!rawText || typeof rawText !== 'string') return events;
+
+                // Strip single-line // and # comments, then match all spawn(...) calls
+                const cleaned = rawText
+                    .replace(/\/\/.*$/gm, '')
+                    .replace(/^\s*#.*$/gm, '');
+
+                const callRegex = /spawn\s*\(\s*([^)]+)\s*\)/gi;
+                let match;
+
+                while ((match = callRegex.exec(cleaned)) !== null) {
+                    const argsRaw = match[1].split(',').map(part => part.trim());
+                    if (argsRaw.length < 2) continue;
+
+                    const time = parseFloat(argsRaw[0]);
+                    const rawType = argsRaw[1].replace(/^["']|["']$/g, '').trim().toLowerCase();
+
+                    if (!Number.isFinite(time) || time < 0) continue;
+
+                    if (rawType === 'beamh') {
+                        const y = parseFloat(argsRaw[2]);
+                        const wide = parseFloat(argsRaw[3]);
+                        const cd = parseFloat(argsRaw[4]);
+                        if ([y, wide, cd].every(Number.isFinite)) {
+                            events.push({ time, type: 'beamh', y, wide, cd, triggered: false });
+                        }
+                    } else if (rawType === 'beamv') {
+                        const x = parseFloat(argsRaw[2]);
+                        const wide = parseFloat(argsRaw[3]);
+                        const cd = parseFloat(argsRaw[4]);
+                        if ([x, wide, cd].every(Number.isFinite)) {
+                            events.push({ time, type: 'beamv', x, wide, cd, triggered: false });
+                        }
+                    } else if (rawType === 'sphere') {
+                        const x = parseFloat(argsRaw[2]);
+                        const y = parseFloat(argsRaw[3]);
+                        const size = parseFloat(argsRaw[4]);
+                        const cd = parseFloat(argsRaw[5]);
+                        if ([x, y, size, cd].every(Number.isFinite)) {
+                            events.push({ time, type: 'sphere', x, y, size, cd, triggered: false });
+                        }
+                    } else if (rawType === 'bullet') {
+                        const y = parseFloat(argsRaw[2]);
+                        const size = parseFloat(argsRaw[3]);
+                        const speed = parseFloat(argsRaw[4]);
+                        if ([y, size, speed].every(Number.isFinite)) {
+                            events.push({ time, type: 'bullet', y, size, speed, triggered: false });
+                        }
+                    } else if (rawType === 'spike') {
+                        const x = parseFloat(argsRaw[2]);
+                        const y = parseFloat(argsRaw[3]);
+                        const size = parseFloat(argsRaw[4]);
+                        if ([x, y, size].every(Number.isFinite)) {
+                            events.push({ time, type: 'spike', x, y, size, triggered: false });
+                        }
+                    } else if (rawType === 'wall') {
+                        const direction = parseInt(argsRaw[2], 10);
+                        const wide = parseFloat(argsRaw[3]);
+                        const speed = parseFloat(argsRaw[4]);
+                        if ([direction, wide, speed].every(Number.isFinite) && direction >= 1 && direction <= 4) {
+                            events.push({ time, type: 'wall', direction, wide, speed, triggered: false });
+                        }
+                    }
+                }
+
+                events.sort((a, b) => a.time - b.time);
+                return events;
+            }
+
+            let levelEvents = parseMovesScript(FALLBACK_MOVES_TEXT);
+            let levelDuration = 16.0;
+
+            function computeLevelDuration(events) {
+                if (!events || events.length === 0) return 15.0;
+                const lastEvent = events[events.length - 1];
+                return Math.max(5.0, lastEvent.time + 3.0);
+            }
+            levelDuration = computeLevelDuration(levelEvents);
+
+            async function loadMovesFile() {
+                try {
+                    const res = await fetch('moves.txt', { cache: 'no-store' });
+                    if (!res.ok) {
+                        throw new Error('moves.txt not found');
+                    }
+                    const text = await res.text();
+                    const parsed = parseMovesScript(text);
+                    levelEvents = parsed;
+                    levelDuration = computeLevelDuration(levelEvents);
+                    sourceStatus.textContent = `Файл moves.txt завантажено • Атак: ${levelEvents.length}`;
+                    sourceStatus.className = 'text-xs font-mono text-emerald-400 pt-1';
+                } catch (err) {
+                    levelEvents = parseMovesScript(FALLBACK_MOVES_TEXT);
+                    levelDuration = computeLevelDuration(levelEvents);
+                    sourceStatus.textContent = `Використовується вбудований moves (${levelEvents.length} атак). Додайте moves.txt поруч із грою.`;
+                    sourceStatus.className = 'text-xs font-mono text-amber-400 pt-1';
+                }
+            }
+            loadMovesFile();
+
+            // =========================================================================
+            // GAME STATE & PLAYER
+            // =========================================================================
+            // Game states: 'menu' | 'playing' | 'paused' | 'ended'
+            let gameState = 'menu';
+            let elapsedTime = 0;
+            let screenShake = 0;
+
+            const keys = {
+                KeyW: false, KeyS: false, KeyA: false, KeyD: false,
+                ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false
+            };
+
+            const player = {
+                x: BASE_WIDTH * 0.25,
+                y: BASE_HEIGHT * 0.5,
+                size: 22,
+                speed: 370, // logical px/sec
+                hp: 3,
+                maxHp: 3,
+                invulnTimer: 0,
+                isDashing: false,
+                dashTimer: 0,
+                dashCooldown: 0,
+                dashDuration: 0.16,
+                dashCooldownMax: 0.45,
+                dashSpeedMult: 2.85,
+                trail: [],
+
+                reset() {
+                    this.x = BASE_WIDTH * 0.25;
+                    this.y = BASE_HEIGHT * 0.5;
+                    this.hp = this.maxHp;
+                    this.invulnTimer = 0;
+                    this.isDashing = false;
+                    this.dashTimer = 0;
+                    this.dashCooldown = 0;
+                    this.trail = [];
+                },
+
+                dash() {
+                    if (gameState !== 'playing') return;
+                    if (this.dashCooldown <= 0) {
+                        this.isDashing = true;
+                        this.dashTimer = this.dashDuration;
+                        this.dashCooldown = this.dashCooldownMax;
+                        this.invulnTimer = Math.max(this.invulnTimer, this.dashDuration + 0.04);
+                    }
+                },
+
+                takeDamage() {
+                    if (this.isDashing || this.invulnTimer > 0 || gameState !== 'playing') return;
+                    this.hp -= 1;
+                    this.invulnTimer = 1.0;
+                    screenShake = 10;
+                    renderHeartsHUD();
+
+                    for (let i = 0; i < 14; i++) {
+                        const angle = (Math.PI * 2 * i) / 14;
+                        particles.push({
+                            x: this.x,
+                            y: this.y,
+                            vx: Math.cos(angle) * (160 + Math.random() * 140),
+                            vy: Math.sin(angle) * (160 + Math.random() * 140),
+                            radius: 4,
+                            color: '#ff0055',
+                            life: 0.35,
+                            maxLife: 0.35
+                        });
+                    }
+
+                    if (this.hp <= 0) {
+                        this.hp = 0;
+                        finishRun(false);
+                    }
+                },
+
+                update(dt) {
+                    if (this.dashCooldown > 0) this.dashCooldown = Math.max(0, this.dashCooldown - dt);
+                    if (this.dashTimer > 0) {
+                        this.dashTimer -= dt;
+                        if (this.dashTimer <= 0) this.isDashing = false;
+                    }
+                    if (this.invulnTimer > 0) {
+                        this.invulnTimer = Math.max(0, this.invulnTimer - dt);
+                    }
+
+                    let mx = 0;
+                    let my = 0;
+                    if (keys.KeyW || keys.ArrowUp) my -= 1;
+                    if (keys.KeyS || keys.ArrowDown) my += 1;
+                    if (keys.KeyA || keys.ArrowLeft) mx -= 1;
+                    if (keys.KeyD || keys.ArrowRight) mx += 1;
+
+                    if (mx !== 0 && my !== 0) {
+                        const inv = 1 / Math.SQRT2;
+                        mx *= inv;
+                        my *= inv;
+                    }
+
+                    const curSpeed = this.isDashing ? this.speed * this.dashSpeedMult : this.speed;
+                    this.x += mx * curSpeed * dt;
+                    this.y += my * curSpeed * dt;
+
+                    const half = this.size * 0.5;
+                    this.x = Math.max(half, Math.min(BASE_WIDTH - half, this.x));
+                    this.y = Math.max(half, Math.min(BASE_HEIGHT - half, this.y));
+
+                    this.trail.push({
+                        x: this.x,
+                        y: this.y,
+                        alpha: this.isDashing ? 0.85 : 0.35
+                    });
+                    const maxTrail = this.isDashing ? 10 : 5;
+                    while (this.trail.length > maxTrail) {
+                        this.trail.shift();
+                    }
+                },
+
+                draw() {
+                    const sx = getScaleX();
+                    const sy = getScaleY();
+                    const drawSize = this.size * getUniformScale();
+
+                    for (let i = 0; i < this.trail.length; i++) {
+                        const t = this.trail[i];
+                        const ratio = (i + 1) / this.trail.length;
+                        ctx.save();
+                        ctx.fillStyle = `rgba(0, 243, 255, ${t.alpha * ratio * 0.6})`;
+                        ctx.fillRect(
+                            t.x * sx - drawSize * 0.5,
+                            t.y * sy - drawSize * 0.5,
+                            drawSize,
+                            drawSize
+                        );
+                        ctx.restore();
+                    }
+
+                    if (this.invulnTimer > 0 && !this.isDashing && Math.floor(performance.now() / 60) % 2 === 0) {
+                        return;
+                    }
+
+                    ctx.save();
+                    ctx.shadowColor = '#00f3ff';
+                    ctx.shadowBlur = this.isDashing ? 24 : 12;
+                    ctx.fillStyle = this.isDashing ? '#ffffff' : '#00f3ff';
+                    ctx.fillRect(
+                        this.x * sx - drawSize * 0.5,
+                        this.y * sy - drawSize * 0.5,
+                        drawSize,
+                        drawSize
+                    );
+                    ctx.restore();
+                }
+            };
+
+            function renderHeartsHUD() {
+                hpHearts.innerHTML = '';
+                for (let i = 0; i < player.maxHp; i++) {
+                    const pip = document.createElement('span');
+                    if (i < player.hp) {
+                        pip.className = 'w-3.5 h-3.5 rounded-sm bg-[#ff0055] shadow-[0_0_10px_#ff0055]';
+                    } else {
+                        pip.className = 'w-3.5 h-3.5 rounded-sm bg-zinc-800 border border-zinc-700';
+                    }
+                    hpHearts.appendChild(pip);
+                }
+            }
+
+            // =========================================================================
+            // ATTACK CLASSES (ALL 6 TYPES)
+            // =========================================================================
+            let activeAttacks = [];
+            let particles = [];
+
+            // 1. Horizontal Beam: spawn(time, "beamh", y, wide, cd)
+            class HorizontalBeamAttack {
+                constructor(y, wide, cd) {
+                    this.y = y;
+                    this.wide = wide;
+                    this.cd = cd;
+                    this.activeDuration = 1.0;
+                    this.timer = 0;
+                    this.state = 'warning';
+                    this.finished = false;
+                }
+
+                update(dt) {
+                    this.timer += dt;
+                    if (this.state === 'warning') {
+                        if (this.timer >= this.cd) {
+                            this.state = 'active';
+                            this.timer = 0;
+                        }
+                    } else if (this.state === 'active') {
+                        if (!player.isDashing) {
+                            const pTop = player.y - player.size * 0.5;
+                            const pBottom = player.y + player.size * 0.5;
+                            const bTop = this.y - this.wide * 0.5;
+                            const bBottom = this.y + this.wide * 0.5;
+                            if (pBottom >= bTop && pTop <= bBottom) {
+                                player.takeDamage();
+                            }
+                        }
+                        if (this.timer >= this.activeDuration) {
+                            this.finished = true;
+                        }
+                    }
+                }
+
+                draw() {
+                    const sy = getScaleY();
+                    const top = (this.y - this.wide * 0.5) * sy;
+                    const height = this.wide * sy;
+
+                    if (this.state === 'warning') {
+                        ctx.save();
+                        ctx.fillStyle = 'rgba(255, 0, 85, 0.25)';
+                        ctx.fillRect(0, top, canvas.width, height);
+                        ctx.strokeStyle = '#ff0055';
+                        ctx.lineWidth = 2;
+                        ctx.setLineDash([15, 10]);
+                        ctx.beginPath();
+                        ctx.moveTo(0, top);
+                        ctx.lineTo(canvas.width, top);
+                        ctx.moveTo(0, top + height);
+                        ctx.lineTo(canvas.width, top + height);
+                        ctx.stroke();
+                        ctx.restore();
+                    } else if (this.state === 'active') {
+                        ctx.save();
+                        ctx.shadowColor = '#ff0055';
+                        ctx.shadowBlur = 28;
+                        ctx.fillStyle = '#ff0055';
+                        ctx.fillRect(0, top, canvas.width, height);
+                        ctx.fillStyle = '#ffffff';
+                        const coreH = Math.max(3, height * 0.25);
+                        ctx.fillRect(0, this.y * sy - coreH * 0.5, canvas.width, coreH);
+                        ctx.restore();
+                    }
+                }
+            }
+
+            // 2. Vertical Beam: spawn(time, "beamv", x, wide, cd)
+            class VerticalBeamAttack {
+                constructor(x, wide, cd) {
+                    this.x = x;
+                    this.wide = wide;
+                    this.cd = cd;
+                    this.activeDuration = 1.0;
+                    this.timer = 0;
+                    this.state = 'warning';
+                    this.finished = false;
+                }
+
+                update(dt) {
+                    this.timer += dt;
+                    if (this.state === 'warning') {
+                        if (this.timer >= this.cd) {
+                            this.state = 'active';
+                            this.timer = 0;
+                        }
+                    } else if (this.state === 'active') {
+                        if (!player.isDashing) {
+                            const pLeft = player.x - player.size * 0.5;
+                            const pRight = player.x + player.size * 0.5;
+                            const bLeft = this.x - this.wide * 0.5;
+                            const bRight = this.x + this.wide * 0.5;
+                            if (pRight >= bLeft && pLeft <= bRight) {
+                                player.takeDamage();
+                            }
+                        }
+                        if (this.timer >= this.activeDuration) {
+                            this.finished = true;
+                        }
+                    }
+                }
+
+                draw() {
+                    const sx = getScaleX();
+                    const left = (this.x - this.wide * 0.5) * sx;
+                    const width = this.wide * sx;
+
+                    if (this.state === 'warning') {
+                        ctx.save();
+                        ctx.fillStyle = 'rgba(255, 0, 85, 0.25)';
+                        ctx.fillRect(left, 0, width, canvas.height);
+                        ctx.strokeStyle = '#ff0055';
+                        ctx.lineWidth = 2;
+                        ctx.setLineDash([15, 10]);
+                        ctx.beginPath();
+                        ctx.moveTo(left, 0);
+                        ctx.lineTo(left, canvas.height);
+                        ctx.moveTo(left + width, 0);
+                        ctx.lineTo(left + width, canvas.height);
+                        ctx.stroke();
+                        ctx.restore();
+                    } else if (this.state === 'active') {
+                        ctx.save();
+                        ctx.shadowColor = '#ff0055';
+                        ctx.shadowBlur = 28;
+                        ctx.fillStyle = '#ff0055';
+                        ctx.fillRect(left, 0, width, canvas.height);
+                        ctx.fillStyle = '#ffffff';
+                        const coreW = Math.max(3, width * 0.25);
+                        ctx.fillRect(this.x * sx - coreW * 0.5, 0, coreW, canvas.height);
+                        ctx.restore();
+                    }
+                }
+            }
+
+            // 3. Explosive Sphere: spawn(time, "sphere", x, y, size, cd)
+            class ExplosiveSphereAttack {
+                constructor(targetX, targetY, size, cd) {
+                    this.targetX = targetX;
+                    this.targetY = targetY;
+                    this.radius = size;
+                    this.cd = cd;
+                    this.timer = 0;
+                    this.state = 'warning';
+                    this.finished = false;
+
+                    this.startX = BASE_WIDTH + 90;
+                    this.startY = targetY;
+                    this.currentX = this.startX;
+                    this.currentY = this.startY;
+                    this.shrapnel = [];
+                }
+
+                spawnShrapnel() {
+                    const count = 10;
+                    const baseShrapnelSize = this.radius * 0.35;
+                    for (let i = 0; i < count; i++) {
+                        const angle = (i / count) * Math.PI * 2 + (Math.random() * 0.2);
+                        const speed = 350 + Math.random() * 200;
+                        this.shrapnel.push({
+                            x: this.targetX,
+                            y: this.targetY,
+                            vx: Math.cos(angle) * speed,
+                            vy: Math.sin(angle) * speed,
+                            size: baseShrapnelSize * (0.8 + Math.random() * 0.4),
+                            rotation: Math.random() * Math.PI * 2,
+                            rotSpeed: (Math.random() - 0.5) * 10
+                        });
+                    }
+                }
+
+                update(dt) {
+                    this.timer += dt;
+
+                    if (this.state === 'warning') {
+                        const flyDur = Math.max(0.05, this.cd * 0.5);
+                        const flyProgress = Math.min(1.0, this.timer / flyDur);
+                        const ease = 1 - Math.pow(1 - flyProgress, 2);
+                        this.currentX = this.startX + (this.targetX - this.startX) * ease;
+                        this.currentY = this.startY + (this.targetY - this.startY) * ease;
+
+                        if (this.timer >= this.cd) {
+                            this.state = 'explode';
+                            this.timer = 0;
+                            this.spawnShrapnel();
+                        }
+                    } else if (this.state === 'explode') {
+                        for (let i = 0; i < this.shrapnel.length; i++) {
+                            const s = this.shrapnel[i];
+                            s.x += s.vx * dt;
+                            s.y += s.vy * dt;
+                            s.rotation += s.rotSpeed * dt;
+                        }
+
+                        if (!player.isDashing) {
+                            if (this.timer <= 0.3) {
+                                const distCore = Math.hypot(player.x - this.targetX, player.y - this.targetY);
+                                if (distCore <= this.radius + player.size * 0.5) {
+                                    player.takeDamage();
+                                }
+                            }
+                            for (let i = 0; i < this.shrapnel.length; i++) {
+                                const s = this.shrapnel[i];
+                                const distS = Math.hypot(player.x - s.x, player.y - s.y);
+                                if (distS <= s.size + player.size * 0.5) {
+                                    player.takeDamage();
+                                    break;
+                                }
+                            }
+                        }
+
+                        this.shrapnel = this.shrapnel.filter(s =>
+                            s.x >= -s.size * 2 && s.x <= BASE_WIDTH + s.size * 2 &&
+                            s.y >= -s.size * 2 && s.y <= BASE_HEIGHT + s.size * 2
+                        );
+
+                        if (this.shrapnel.length === 0) {
+                            this.finished = true;
+                        }
+                    }
+                }
+
+                draw() {
+                    const u = getUniformScale();
+                    const sx = getScaleX();
+                    const sy = getScaleY();
+
+                    if (this.state === 'warning') {
+                        ctx.save();
+                        const pulse = 1 + Math.sin(this.timer * 18) * 0.15;
+                        const r = Math.max(5, this.radius * pulse * u);
+                        const targetR = Math.max(5, this.radius * u);
+
+                        ctx.strokeStyle = 'rgba(255, 0, 85, 0.4)';
+                        ctx.lineWidth = 2;
+                        ctx.setLineDash([8, 6]);
+                        ctx.beginPath();
+                        ctx.arc(this.targetX * sx, this.targetY * sy, targetR, 0, Math.PI * 2);
+                        ctx.stroke();
+
+                        ctx.fillStyle = 'rgba(255, 0, 85, 0.45)';
+                        ctx.shadowColor = '#ff0055';
+                        ctx.shadowBlur = 15;
+                        ctx.beginPath();
+                        ctx.arc(this.currentX * sx, this.currentY * sy, r, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        ctx.fillStyle = '#ffffff';
+                        ctx.beginPath();
+                        ctx.arc(this.currentX * sx, this.currentY * sy, Math.max(2, r * 0.3), 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.restore();
+                    } else if (this.state === 'explode') {
+                        ctx.save();
+                        if (this.timer <= 0.4) {
+                            const alpha = 1 - (this.timer / 0.4);
+                            ctx.fillStyle = `rgba(255, 0, 85, ${alpha})`;
+                            ctx.shadowColor = '#ff0055';
+                            ctx.shadowBlur = 32;
+                            ctx.beginPath();
+                            ctx.arc(
+                                this.targetX * sx,
+                                this.targetY * sy,
+                                this.radius * u * (1 + (1 - alpha) * 0.4),
+                                0,
+                                Math.PI * 2
+                            );
+                            ctx.fill();
+                        }
+
+                        for (let i = 0; i < this.shrapnel.length; i++) {
+                            const s = this.shrapnel[i];
+                            const sz = s.size * u;
+                            ctx.save();
+                            ctx.translate(s.x * sx, s.y * sy);
+                            ctx.rotate(s.rotation);
+                            ctx.fillStyle = '#ff0055';
+                            ctx.shadowColor = '#ff0055';
+                            ctx.shadowBlur = 12;
+                            ctx.beginPath();
+                            ctx.moveTo(0, -sz);
+                            ctx.lineTo(sz * 0.7, sz * 0.7);
+                            ctx.lineTo(-sz * 0.7, sz * 0.7);
+                            ctx.closePath();
+                            ctx.fill();
+                            ctx.restore();
+                        }
+                        ctx.restore();
+                    }
+                }
+            }
+
+            // 4. Bullet: spawn(time, "bullet", y, size, speed)
+            class BulletAttack {
+                constructor(y, size, speed) {
+                    this.y = y;
+                    this.size = size;
+                    this.speed = speed;
+                    this.x = BASE_WIDTH + size * 2;
+                    this.finished = false;
+                }
+
+                update(dt) {
+                    this.x -= this.speed * dt;
+
+                    if (!player.isDashing) {
+                        const dist = Math.hypot(player.x - this.x, player.y - this.y);
+                        if (dist <= this.size * 0.7 + player.size * 0.5) {
+                            player.takeDamage();
+                        }
+                    }
+
+                    if (this.x < -this.size * 2) {
+                        this.finished = true;
+                    }
+                }
+
+                draw() {
+                    const u = getUniformScale();
+                    const sz = this.size * u;
+                    ctx.save();
+                    ctx.translate(this.x * getScaleX(), this.y * getScaleY());
+                    ctx.fillStyle = '#ff0055';
+                    ctx.shadowColor = '#ff0055';
+                    ctx.shadowBlur = 18;
+                    ctx.beginPath();
+                    ctx.moveTo(-sz, 0);
+                    ctx.lineTo(sz * 0.7, -sz * 0.6);
+                    ctx.lineTo(sz * 0.7, sz * 0.6);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.moveTo(-sz * 0.5, 0);
+                    ctx.lineTo(sz * 0.4, -sz * 0.3);
+                    ctx.lineTo(sz * 0.4, sz * 0.3);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+
+            // 5. Spike: spawn(time, "spike", x, y, size)
+            class SpikeAttack {
+                constructor(startX, startY, size) {
+                    this.x = startX;
+                    this.y = startY;
+                    this.size = size;
+                    this.speed = 550;
+                    this.rotation = 0;
+                    this.rotSpeed = 6.0;
+                    this.finished = false;
+
+                    this.burstParticles = [];
+                    const particleCount = Math.floor(6 + (size * 0.3));
+                    const burstRadiusSpeed = size * 4;
+                    for (let i = 0; i < particleCount; i++) {
+                        const angle = Math.random() * Math.PI * 2;
+                        const spd = (0.4 + Math.random() * 0.8) * burstRadiusSpeed;
+                        this.burstParticles.push({
+                            x: startX,
+                            y: startY,
+                            vx: Math.cos(angle) * spd,
+                            vy: Math.sin(angle) * spd,
+                            size: Math.max(2, size * 0.12),
+                            life: 0.3
+                        });
+                    }
+
+                    const dx = player.x - startX;
+                    const dy = player.y - startY;
+                    const len = Math.hypot(dx, dy) || 1;
+                    this.vx = (dx / len) * this.speed;
+                    this.vy = (dy / len) * this.speed;
+                }
+
+                update(dt) {
+                    this.x += this.vx * dt;
+                    this.y += this.vy * dt;
+                    this.rotation += this.rotSpeed * dt;
+
+                    for (let i = 0; i < this.burstParticles.length; i++) {
+                        const p = this.burstParticles[i];
+                        p.x += p.vx * dt;
+                        p.y += p.vy * dt;
+                        p.life -= dt;
+                    }
+
+                    if (!player.isDashing) {
+                        const dist = Math.hypot(player.x - this.x, player.y - this.y);
+                        if (dist <= this.size + player.size * 0.5) {
+                            player.takeDamage();
+                        }
+                    }
+
+                    if (this.x < -120 || this.x > BASE_WIDTH + 120 || this.y < -120 || this.y > BASE_HEIGHT + 120) {
+                        this.finished = true;
+                    }
+                }
+
+                draw() {
+                    const u = getUniformScale();
+                    const sx = getScaleX();
+                    const sy = getScaleY();
+                    ctx.save();
+
+                    for (let i = 0; i < this.burstParticles.length; i++) {
+                        const p = this.burstParticles[i];
+                        if (p.life > 0) {
+                            ctx.fillStyle = `rgba(255, 0, 85, ${p.life / 0.3})`;
+                            ctx.shadowColor = '#ff0055';
+                            ctx.shadowBlur = 8;
+                            ctx.beginPath();
+                            ctx.arc(p.x * sx, p.y * sy, p.size * u, 0, Math.PI * 2);
+                            ctx.fill();
+                        }
+                    }
+
+                    ctx.translate(this.x * sx, this.y * sy);
+                    ctx.rotate(this.rotation);
+                    ctx.fillStyle = '#ff0055';
+                    ctx.shadowColor = '#ff0055';
+                    ctx.shadowBlur = 18;
+
+                    const spikeCount = 8;
+                    const innerRadius = this.size * 0.45 * u;
+                    const outerRadius = this.size * u;
+
+                    ctx.beginPath();
+                    for (let i = 0; i < spikeCount * 2; i++) {
+                        const r = (i % 2 === 0) ? outerRadius : innerRadius;
+                        const a = (i / (spikeCount * 2)) * Math.PI * 2;
+                        const px = Math.cos(a) * r;
+                        const py = Math.sin(a) * r;
+                        if (i === 0) ctx.moveTo(px, py);
+                        else ctx.lineTo(px, py);
+                    }
+                    ctx.closePath();
+                    ctx.fill();
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, innerRadius * 0.6, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+
+            // 6. Moving Wall: spawn(time, "wall", direction, wide, speed)
+            // direction: 1 = Right -> Left, 2 = Bottom -> Top, 3 = Left -> Right, 4 = Top -> Bottom
+            class MovingWallAttack {
+                constructor(direction, wide, speed) {
+                    this.direction = direction;
+                    this.wide = wide;
+                    this.speed = speed;
+                    this.finished = false;
+
+                    if (this.direction === 1) {
+                        this.x = BASE_WIDTH;
+                        this.y = 0;
+                        this.width = this.wide;
+                        this.height = BASE_HEIGHT;
+                        this.vx = -this.speed;
+                        this.vy = 0;
+                    } else if (this.direction === 2) {
+                        this.x = 0;
+                        this.y = BASE_HEIGHT;
+                        this.width = BASE_WIDTH;
+                        this.height = this.wide;
+                        this.vx = 0;
+                        this.vy = -this.speed;
+                    } else if (this.direction === 3) {
+                        this.x = -this.wide;
+                        this.y = 0;
+                        this.width = this.wide;
+                        this.height = BASE_HEIGHT;
+                        this.vx = this.speed;
+                        this.vy = 0;
+                    } else {
+                        this.x = 0;
+                        this.y = -this.wide;
+                        this.width = BASE_WIDTH;
+                        this.height = this.wide;
+                        this.vx = 0;
+                        this.vy = this.speed;
+                    }
+                }
+
+                update(dt) {
+                    this.x += this.vx * dt;
+                    this.y += this.vy * dt;
+
+                    if (!player.isDashing) {
+                        const pLeft = player.x - player.size * 0.5;
+                        const pRight = player.x + player.size * 0.5;
+                        const pTop = player.y - player.size * 0.5;
+                        const pBottom = player.y + player.size * 0.5;
+
+                        const overlaps = (
+                            pRight >= this.x &&
+                            pLeft <= this.x + this.width &&
+                            pBottom >= this.y &&
+                            pTop <= this.y + this.height
+                        );
+
+                        if (overlaps) {
+                            player.takeDamage();
+                        }
+                    }
+
+                    const outOfBounds = (
+                        (this.direction === 1 && this.x + this.width < 0) ||
+                        (this.direction === 2 && this.y + this.height < 0) ||
+                        (this.direction === 3 && this.x > BASE_WIDTH) ||
+                        (this.direction === 4 && this.y > BASE_HEIGHT)
+                    );
+
+                    if (outOfBounds) {
+                        this.finished = true;
+                    }
+                }
+
+                draw() {
+                    ctx.save();
+                    ctx.fillStyle = '#ff0055';
+                    ctx.fillRect(
+                        this.x * getScaleX(),
+                        this.y * getScaleY(),
+                        this.width * getScaleX(),
+                        this.height * getScaleY()
+                    );
+                    ctx.restore();
+                }
+            }
+
+            function spawnAttackFromEvent(ev) {
+                switch (ev.type) {
+                    case 'beamh':
+                        activeAttacks.push(new HorizontalBeamAttack(ev.y, ev.wide, ev.cd));
+                        break;
+                    case 'beamv':
+                        activeAttacks.push(new VerticalBeamAttack(ev.x, ev.wide, ev.cd));
+                        break;
+                    case 'sphere':
+                        activeAttacks.push(new ExplosiveSphereAttack(ev.x, ev.y, ev.size, ev.cd));
+                        break;
+                    case 'bullet':
+                        activeAttacks.push(new BulletAttack(ev.y, ev.size, ev.speed));
+                        break;
+                    case 'spike':
+                        activeAttacks.push(new SpikeAttack(ev.x, ev.y, ev.size));
+                        break;
+                    case 'wall':
+                        activeAttacks.push(new MovingWallAttack(ev.direction, ev.wide, ev.speed));
+                        break;
+                }
+            }
+
+            // =========================================================================
+            // FLOW CONTROLS (MENU -> START -> PLAY -> PAUSE -> END)
+            // =========================================================================
+            function resetTriggeredFlags() {
+                for (let i = 0; i < levelEvents.length; i++) {
+                    levelEvents[i].triggered = false;
+                }
+            }
+
+            function beginLevel() {
+                elapsedTime = 0;
+                screenShake = 0;
+                activeAttacks = [];
+                particles = [];
+                player.reset();
+                resetTriggeredFlags();
+                renderHeartsHUD();
+                updateHudUI();
+
+                mainMenu.classList.add('hidden');
+                pauseMenu.classList.add('hidden');
+                endModal.classList.add('hidden');
+                hud.classList.remove('hidden');
+
+                gameState = 'playing';
+                startMusic();
+            }
+
+            function togglePause() {
+                if (gameState === 'playing') {
+                    gameState = 'paused';
+                    pauseMusic();
+                    const pct = Math.min(100, Math.round((elapsedTime / levelDuration) * 100));
+                    pauseInfoText.textContent = `Час: ${elapsedTime.toFixed(1)}s • Прогрес: ${pct}%`;
+                    pauseMenu.classList.remove('hidden');
+                } else if (gameState === 'paused') {
+                    gameState = 'playing';
+                    pauseMenu.classList.add('hidden');
+                    resumeMusic();
+                    lastFrameTime = performance.now();
+                }
+            }
+
+            function exitToMainMenu() {
+                updateSavedProgress(elapsedTime, levelDuration, false);
+                stopMusic();
+                gameState = 'menu';
+                activeAttacks = [];
+                particles = [];
+                hud.classList.add('hidden');
+                pauseMenu.classList.add('hidden');
+                endModal.classList.add('hidden');
+                mainMenu.classList.remove('hidden');
+                refreshMenuProgressUI();
+            }
+
+            function finishRun(victory) {
+                if (gameState === 'ended') return;
+                gameState = 'ended';
+                stopMusic();
+
+                const finalTime = victory ? levelDuration : elapsedTime;
+                updateSavedProgress(finalTime, levelDuration, victory);
+
+                const runPct = victory ? 100 : Math.min(100, Math.round((finalTime / levelDuration) * 100));
+                const bestPct = Math.round(savedProgress.bestPercent);
+
+                if (victory) {
+                    endTitle.textContent = 'РІВЕНЬ ПРОЙДЕНО!';
+                    endTitle.className = 'text-3xl sm:text-4xl font-black font-orbitron text-[#00f3ff] glow-cyan';
+                } else {
+                    endTitle.textContent = 'ПОРАЗКА';
+                    endTitle.className = 'text-3xl sm:text-4xl font-black font-orbitron text-[#ff0055] glow-pink';
+                }
+
+                endProgressText.textContent = `${runPct}%`;
+                endBestText.textContent = `${bestPct}%`;
+                endTimeText.textContent = `${finalTime.toFixed(1)}s`;
+
+                hud.classList.add('hidden');
+                pauseMenu.classList.add('hidden');
+                endModal.classList.remove('hidden');
+            }
+
+            function updateHudUI() {
+                const pct = Math.min(100, Math.max(0, (elapsedTime / levelDuration) * 100));
+                hudTime.textContent = `${elapsedTime.toFixed(1)}s`;
+                hudProgressPct.textContent = `${Math.round(pct)}%`;
+                progressBarFill.style.width = `${pct}%`;
+            }
+
+            // Button Listeners
+            startBtn.addEventListener('click', beginLevel);
+            pauseBtn.addEventListener('click', togglePause);
+            resumeBtn.addEventListener('click', togglePause);
+            restartFromPauseBtn.addEventListener('click', beginLevel);
+            exitToMenuBtn.addEventListener('click', exitToMainMenu);
+            retryBtn.addEventListener('click', beginLevel);
+            backMenuBtn.addEventListener('click', exitToMainMenu);
+
+            // Keyboard Listeners
+            window.addEventListener('keydown', (e) => {
+                if (keys.hasOwnProperty(e.code)) {
+                    keys[e.code] = true;
+                }
+                if (e.code === 'Space') {
+                    if (gameState === 'playing') {
+                        e.preventDefault();
+                        player.dash();
+                    }
+                } else if (e.code === 'Escape') {
+                    if (gameState === 'playing' || gameState === 'paused') {
+                        e.preventDefault();
+                        togglePause();
+                    }
+                }
+            });
+
+            window.addEventListener('keyup', (e) => {
+                if (keys.hasOwnProperty(e.code)) {
+                    keys[e.code] = false;
+                }
+            });
+
+            // =========================================================================
+            // MAIN ANIMATION & GAME LOOP
+            // =========================================================================
+            let lastFrameTime = performance.now();
+
+            function loop(now) {
+                const rawDt = (now - lastFrameTime) / 1000;
+                lastFrameTime = now;
+                const dt = Math.min(0.05, Math.max(0, rawDt));
+
+                if (gameState === 'playing') {
+                    elapsedTime += dt;
+
+                    // Spawn scheduled attacks from moves.txt
+                    for (let i = 0; i < levelEvents.length; i++) {
+                        const ev = levelEvents[i];
+                        if (!ev.triggered && elapsedTime >= ev.time) {
+                            ev.triggered = true;
+                            spawnAttackFromEvent(ev);
+                        }
+                    }
+
+                    player.update(dt);
+
+                    for (let i = activeAttacks.length - 1; i >= 0; i--) {
+                        const atk = activeAttacks[i];
+                        atk.update(dt);
+                        if (atk.finished) {
+                            activeAttacks.splice(i, 1);
+                        }
+                    }
+
+                    for (let i = particles.length - 1; i >= 0; i--) {
+                        const p = particles[i];
+                        p.x += p.vx * dt;
+                        p.y += p.vy * dt;
+                        p.life -= dt;
+                        if (p.life <= 0) {
+                            particles.splice(i, 1);
+                        }
+                    }
+
+                    if (screenShake > 0) {
+                        screenShake = Math.max(0, screenShake - dt * 35);
+                    }
+
+                    updateHudUI();
+
+                    if (elapsedTime >= levelDuration && gameState === 'playing') {
+                        finishRun(true);
+                    }
+                }
+
+                // Clear & Render Scene
+                ctx.save();
+                ctx.fillStyle = '#000000';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                if (screenShake > 0 && gameState === 'playing') {
+                    const dx = (Math.random() - 0.5) * screenShake * 2;
+                    const dy = (Math.random() - 0.5) * screenShake * 2;
+                    ctx.translate(dx, dy);
+                }
+
+                if (gameState === 'playing' || gameState === 'paused') {
+                    for (let i = 0; i < activeAttacks.length; i++) {
+                        activeAttacks[i].draw();
+                    }
+
+                    const sx = getScaleX();
+                    const sy = getScaleY();
+                    const u = getUniformScale();
+                    for (let i = 0; i < particles.length; i++) {
+                        const p = particles[i];
+                        ctx.save();
+                        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+                        ctx.fillStyle = p.color;
+                        ctx.beginPath();
+                        ctx.arc(p.x * sx, p.y * sy, p.radius * u, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.restore();
+                    }
+
+                    player.draw();
+                }
+
+                ctx.restore();
+                requestAnimationFrame(loop);
+            }
+
+            requestAnimationFrame(loop);
+        })();
+    </script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+// spawn(time, "beamh", y, wide, cd)
+// spawn(time, "beamv", x, wide, cd)
+// spawn(time, "sphere", x, y, size, cd)
+// spawn(time, "bullet", y, size, speed)
+// spawn(time, "spike", x, y, size)
+// spawn(time, "wall", direction, wide, speed)
+
+spawn(0, "bullet", 200, 60, 600)
+spawn(1.5, "bullet", 400, 60, 600)
+spawn(3, "bullet", 600, 60, 600)
+spawn(4.5, "bullet", 800, 60, 600)
