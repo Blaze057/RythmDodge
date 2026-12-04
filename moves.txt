@@ -47,3 +47,18 @@ spawn(29.5, "beamh", 400, 100, 0.5)
 spawn(31, "beamh", 100, 100, 0.3)
 spawn(31, "beamh", 500, 100, 0.3)
 spawn(31.5, "beamv", 500, 200, 0.5)
+
+
+spawn(33, "beamh", 300, 200, 0.5)
+spawn(34, "beamv", 300, 100, 0.6)
+spawn(34, "beamv", 700, 100, 0.6)
+spawn(34.5, "beamv", 400, 100, 0.5)
+spawn(34.5, "beamv", 600, 100, 0.5)
+spawn(35, "beamv", 500, 100, 0.6)
+
+spawn(36.5, "beamv", 500, 200, 0.5)
+spawn(37.5, "beamh", 100, 100, 0.5)
+spawn(37.5, "beamh", 500, 100, 0.5)
+spawn(38, "beamh", 200, 100, 0.6)
+spawn(38, "beamh", 400, 100, 0.6)
+
